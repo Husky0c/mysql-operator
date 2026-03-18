@@ -17,7 +17,16 @@ limitations under the License.
 package v1
 
 import (
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+)
+
+type MySQLClusterPhase string
+
+const (
+	PhaseCreating MySQLClusterPhase = "Creating"
+	PhaseRunning  MySQLClusterPhase = "Running"
+	PhaseFailed   MySQLClusterPhase = "Failed"
 )
 
 // EDIT THIS FILE!  THIS IS SCAFFOLDING FOR YOU TO OWN!
@@ -31,8 +40,12 @@ type MySQLClusterSpec struct {
 	// More info: https://book.kubebuilder.io/reference/markers/crd-validation.html
 
 	// foo is an example field of MySQLCluster. Edit mysqlcluster_types.go to remove/update
-	// +optional
-	Foo *string `json:"foo,omitempty"`
+	// 副本数量
+	Replicas int32 `json:"replicas,omitempty"`
+	// Mysql镜像版本(例如mysql:8.0)
+	Image string `json:"image,omitempty"`
+	// Root密码的Secret引用
+	RootPasswordSecret *corev1.SecretKeySelector `json:"rootPasswordSecret,omitempty"`
 }
 
 // MySQLClusterStatus defines the observed state of MySQLCluster.
@@ -55,6 +68,9 @@ type MySQLClusterStatus struct {
 	// +listType=map
 	// +listMapKey=type
 	// +optional
+	// 定义集群当前的阶段状态，例如: "Creating", "Running", "Failed"
+	Phase MySQLClusterPhase `json:"phase,omitempty"`
+
 	Conditions []metav1.Condition `json:"conditions,omitempty"`
 }
 
