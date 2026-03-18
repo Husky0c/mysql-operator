@@ -1,8 +1,8 @@
 # mysql-operator
-// TODO(user): Add simple overview of use/purpose
+// 这个项目用于自定义MYSQL集群，并实现主节点掉线时的主从切换。
 
 ## Description
-// TODO(user): An in-depth paragraph about your project and overview of use
+// 
 
 ## Getting Started
 
