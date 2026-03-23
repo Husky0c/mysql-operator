@@ -47,6 +47,10 @@ type MySQLClusterSpec struct {
 	StorageSize string `json:"storageSize"`
 	// Root密码的Secret引用
 	RootPasswordSecret *corev1.SecretKeySelector `json:"rootPasswordSecret,omitempty"`
+
+	// 运行用户指定存储类的类型
+	// +optional
+	StorageClassName *string `json:"storageClassName,omitempty"`
 }
 
 // MySQLClusterStatus defines the observed state of MySQLCluster.
