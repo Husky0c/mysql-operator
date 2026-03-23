@@ -109,6 +109,7 @@ func (r *MySQLClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request
 func (r *MySQLClusterReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&mysqlv1.MySQLCluster{}).
+		Owns(&appsv1.StatefulSet{}).
 		Named("mysqlcluster").
 		Complete(r)
 }
@@ -165,7 +166,7 @@ func (r *MySQLClusterReconciler) buildStatefulSet(cluster *mysqlv1.MySQLCluster)
 				MatchLabels: labels,
 			},
 			Template: podTemplate,
-			// 写PVC模板
+			// 写PVC模板（待完成）
 		},
 	}
 
