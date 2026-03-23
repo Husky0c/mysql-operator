@@ -28,6 +28,7 @@ import (
 
 	appsv1 "k8s.io/api/apps/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/api/resource"
 
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -230,6 +231,12 @@ func (r *MySQLClusterReconciler) buildStatefulSet(cluster *mysqlv1.MySQLCluster)
 							Protocol:      corev1.ProtocolTCP,
 						},
 					},
+					VolumeMounts: []corev1.VolumeMount{
+						{
+							Name:      "data",
+							MountPath: "/var/lib/mysql",
+						},
+					},
 					Env: []corev1.EnvVar{
 						{
 							Name: "MYSQL_ROOT_PASSWORD",
@@ -257,7 +264,23 @@ func (r *MySQLClusterReconciler) buildStatefulSet(cluster *mysqlv1.MySQLCluster)
 			},
 			ServiceName: cluster.Name,
 			Template:    podTemplate,
-			// 写PVC模板（待完成）
+			// PVC模板
+			VolumeClaimTemplates: []corev1.PersistentVolumeClaim{
+				{
+					ObjectMeta: metav1.ObjectMeta{
+						Name: "data",
+					},
+					Spec: corev1.PersistentVolumeClaimSpec{
+						AccessModes:      []corev1.PersistentVolumeAccessMode{corev1.ReadWriteOnce},
+						StorageClassName: cluster.Spec.StorageClassName,
+						Resources: corev1.VolumeResourceRequirements{
+							Requests: corev1.ResourceList{
+								corev1.ResourceStorage: resource.MustParse(cluster.Spec.StorageSize),
+							},
+						},
+					},
+				},
+			},
 		},
 	}
 
