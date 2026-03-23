@@ -39,25 +39,46 @@ spec:
           spec:
             description: spec defines the desired state of MySQLCluster
             properties:
-              foo:
-                description: foo is an example field of MySQLCluster. Edit mysqlcluster_types.go
-                  to remove/update
+              image:
+                description: Mysql镜像版本(例如mysql:8.0)
                 type: string
+              replicas:
+                description: 副本数量
+                format: int32
+                type: integer
+              rootPasswordSecret:
+                description: Root密码的Secret引用
+                properties:
+                  key:
+                    description: The key of the secret to select from.  Must be a
+                      valid secret key.
+                    type: string
+                  name:
+                    default: ""
+                    description: |-
+                      Name of the referent.
+                      This field is effectively required, but due to backwards compatibility is
+                      allowed to be empty. Instances of this type with an empty value here are
+                      almost certainly wrong.
+                      More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
+                    type: string
+                  optional:
+                    description: Specify whether the Secret or its key must be defined
+                    type: boolean
+                required:
+                - key
+                type: object
+                x-kubernetes-map-type: atomic
+              storageSize:
+                description: 存储大小
+                type: string
+            required:
+            - storageSize
             type: object
           status:
             description: status defines the observed state of MySQLCluster
             properties:
               conditions:
-                description: |-
-                  conditions represent the current state of the MySQLCluster resource.
-                  Each condition has a unique type and reflects the status of a specific aspect of the resource.
-
-                  Standard condition types include:
-                  - "Available": the resource is fully functional
-                  - "Progressing": the resource is being created or updated
-                  - "Degraded": the resource failed to reach or maintain its desired state
-
-                  The status of each condition is one of True, False, or Unknown.
                 items:
                   description: Condition contains details for one aspect of the current
                     state of this API Resource.
@@ -116,6 +137,19 @@ spec:
                 x-kubernetes-list-map-keys:
                 - type
                 x-kubernetes-list-type: map
+              phase:
+                description: |-
+                  conditions represent the current state of the MySQLCluster resource.
+                  Each condition has a unique type and reflects the status of a specific aspect of the resource.
+
+                  Standard condition types include:
+                  - "Available": the resource is fully functional
+                  - "Progressing": the resource is being created or updated
+                  - "Degraded": the resource failed to reach or maintain its desired state
+
+                  The status of each condition is one of True, False, or Unknown.
+                  定義集群目前的階段狀態，例如: "Creating", "Running", "Failed"
+                type: string
             type: object
         required:
         - spec

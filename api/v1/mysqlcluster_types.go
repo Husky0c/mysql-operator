@@ -43,6 +43,8 @@ type MySQLClusterSpec struct {
 	Replicas int32 `json:"replicas,omitempty"`
 	// Mysql镜像版本(例如mysql:8.0)
 	Image string `json:"image,omitempty"`
+	// 存储大小
+	StorageSize string `json:"storageSize"`
 	// Root密码的Secret引用
 	RootPasswordSecret *corev1.SecretKeySelector `json:"rootPasswordSecret,omitempty"`
 }
@@ -64,12 +66,12 @@ type MySQLClusterStatus struct {
 	// - "Degraded": the resource failed to reach or maintain its desired state
 	//
 	// The status of each condition is one of True, False, or Unknown.
+	// 定義集群目前的階段狀態，例如: "Creating", "Running", "Failed"
+	Phase MySQLClusterPhase `json:"phase,omitempty"`
+
 	// +listType=map
 	// +listMapKey=type
 	// +optional
-	// 定义集群当前的阶段状态，例如: "Creating", "Running", "Failed"
-	Phase MySQLClusterPhase `json:"phase,omitempty"`
-
 	Conditions []metav1.Condition `json:"conditions,omitempty"`
 }
 
