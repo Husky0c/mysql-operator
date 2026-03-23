@@ -102,6 +102,65 @@ func (r *MySQLClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request
 	// 后续需要根据实际状态与期望状态之间的差异执行Update
 	logger.Info("StatefulSet 已存在，执行状态同步", "StatefulSet.Name", stsName)
 
+	// 更新标志位
+	needUpdate := false
+
+	// 副本数检测
+	if sts.Spec.Replicas != nil && *sts.Spec.Replicas != mysqlCluster.Spec.Replicas {
+		logger.Info("检测到活跃副本数与预期不符", "current", *sts.Spec.Replicas, "desired", mysqlCluster.Spec.Replicas)
+		// 修复副本数不一致的情况
+		sts.Spec.Replicas = &mysqlCluster.Spec.Replicas
+		needUpdate = true
+	}
+
+	// 镜像检测
+	// 检测容器是否存在
+	if len(sts.Spec.Template.Spec.Containers) > 0 {
+		currentImage := sts.Spec.Template.Spec.Containers[0].Image
+		desiredImage := mysqlCluster.Spec.Image
+		if currentImage != desiredImage {
+			logger.Info("检测到镜像版本不一致", "current", currentImage, "desired", desiredImage)
+			sts.Spec.Template.Spec.Containers[0].Image = desiredImage
+			needUpdate = true
+		}
+	}
+
+	// 如果needUpdate == true
+	// 则说明需要Kubernetes Api执行Update动作
+	if needUpdate {
+		if err := r.Update(ctx, &sts); err != nil {
+			logger.Error(err, "更新 StatefulSet 失败")
+
+			return ctrl.Result{}, err //更新失败，重试
+		}
+		logger.Info("更新StatefulSet成功")
+		// 成功更新后，当前调谐函数结束。更新动作会触发 K8s 内部状态变化，稍后会进入下一次调谐函数
+		return ctrl.Result{}, nil
+	}
+
+	// 6. 更新 MySQLCluster 的 Phase 状态
+	var newPhase mysqlv1.MySQLClusterPhase
+
+	if sts.Status.ReadyReplicas == mysqlCluster.Spec.Replicas {
+		// 如果就绪的Pod数量等于期望数量，那就是正常运行
+		newPhase = mysqlv1.PhaseRunning
+	} else {
+		// 否则就是正在创建中
+		newPhase = mysqlv1.PhaseCreating
+	}
+
+	// 如果当前状态和我们计算出的新状态不一样，我们就更新 CR 的状态字段
+	if mysqlCluster.Status.Phase != newPhase {
+		mysqlCluster.Status.Phase = newPhase
+
+		// 调用子资源更新的安全接口更新
+		if err := r.Status().Update(ctx, &mysqlCluster); err != nil {
+			logger.Error(err, "维护 MySQLCluster 状态失败")
+			return ctrl.Result{}, err
+		}
+		logger.Info("成功维护MySQLCluster状态", "newPhase", newPhase)
+	}
+
 	return ctrl.Result{}, nil
 }
 

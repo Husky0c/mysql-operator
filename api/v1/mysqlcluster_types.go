@@ -39,7 +39,6 @@ type MySQLClusterSpec struct {
 	// The following markers will use OpenAPI v3 schema to validate the value
 	// More info: https://book.kubebuilder.io/reference/markers/crd-validation.html
 
-	// foo is an example field of MySQLCluster. Edit mysqlcluster_types.go to remove/update
 	// 副本数量
 	Replicas int32 `json:"replicas,omitempty"`
 	// Mysql镜像版本(例如mysql:8.0)
