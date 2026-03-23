@@ -238,3 +238,36 @@ func (r *MySQLClusterReconciler) buildStatefulSet(cluster *mysqlv1.MySQLCluster)
 
 	return sts, nil
 }
+
+// 构造Headless Service对象
+func (r *MySQLClusterReconciler) buildHeadlessService(cluster *mysqlv1.MySQLCluster) (*corev1.Service, error) {
+	labels := map[string]string{
+		"app":     "mysql-cluster",
+		"cr-name": cluster.Name,
+	}
+
+	svc := &corev1.Service{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      cluster.Name,
+			Namespace: cluster.Namespace,
+			Labels:    labels,
+		},
+		Spec: corev1.ServiceSpec{
+			Selector: labels,
+			Ports: []corev1.ServicePort{
+				{
+					Name:     "mysql",
+					Protocol: corev1.ProtocolTCP,
+					Port:     3306,
+				},
+			},
+			ClusterIP: "None",
+		},
+	}
+
+	if err := ctrl.SetControllerReference(cluster, svc, r.Scheme); err != nil {
+		return nil, err
+	}
+
+	return svc, nil
+}
