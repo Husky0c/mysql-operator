@@ -68,6 +68,8 @@ func (r *MySQLClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request
 	// 1. 定义期望的StatefulSet名称，通常和CR同名
 	stsName := mysqlCluster.Name
 	namespace := mysqlCluster.Namespace
+	// 同时也定义期望的Service名称
+	svcName := mysqlCluster.Name
 
 	// 2. 尝试从集群中获取StatefulSet
 	var sts appsv1.StatefulSet //StatefulSet是k8s官方在appsv1定义的，区别于项目自定义的mysqlv1
@@ -98,9 +100,34 @@ func (r *MySQLClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request
 		return ctrl.Result{}, err
 	}
 
+	// 同时尝试获取集群中的SVC
+	var svc corev1.Service
+	if err := r.Get(ctx, client.ObjectKey{Namespace: namespace, Name: svcName}, &svc); err != nil && apierrors.IsNotFound(err) {
+		// 没有找到svc资源，准备创建该资源
+		logger.Info("没有找到对应的Service 资源，需要创建", "Service.Namespace", namespace, "Service.Name", svcName)
+		newSvc, builderr := r.buildHeadlessService(&mysqlCluster)
+		if builderr != nil {
+			logger.Error(err, "构建Service 资源失败")
+			return ctrl.Result{}, builderr
+		}
+
+		if createErr := r.Create(ctx, newSvc); createErr != nil {
+			logger.Error(createErr, "创建Service 资源失败")
+			return ctrl.Result{}, createErr
+		}
+
+		// 创建成功，写入日志
+		logger.Info("创建Service 资源成功", "Name", svc.Name)
+		return ctrl.Result{}, nil
+	} else if err != nil {
+		logger.Error(err, "获取Service 失败")
+		return ctrl.Result{}, err
+	}
+
 	// 5. 此时StatefulSet 已存在
 	// 后续需要根据实际状态与期望状态之间的差异执行Update
 	logger.Info("StatefulSet 已存在，执行状态同步", "StatefulSet.Name", stsName)
+	logger.Info("Service 资源已存在，执行状态同步", "Service.Name", svcName)
 
 	// 更新标志位
 	needUpdate := false
@@ -124,6 +151,9 @@ func (r *MySQLClusterReconciler) Reconcile(ctx context.Context, req ctrl.Request
 			needUpdate = true
 		}
 	}
+
+	// SVC 检测（暂时不需要检测）
+	// 以后 CR 里面加入了比如 CustomPort int32 允许用户自定义 MySQL 的端口，才需要去比对并更新 Service 的 Port 配置。
 
 	// 如果needUpdate == true
 	// 则说明需要Kubernetes Api执行Update动作
@@ -169,6 +199,7 @@ func (r *MySQLClusterReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&mysqlv1.MySQLCluster{}).
 		Owns(&appsv1.StatefulSet{}).
+		Owns(&corev1.Service{}).
 		Named("mysqlcluster").
 		Complete(r)
 }
@@ -224,7 +255,8 @@ func (r *MySQLClusterReconciler) buildStatefulSet(cluster *mysqlv1.MySQLCluster)
 			Selector: &metav1.LabelSelector{
 				MatchLabels: labels,
 			},
-			Template: podTemplate,
+			ServiceName: cluster.Name,
+			Template:    podTemplate,
 			// 写PVC模板（待完成）
 		},
 	}
